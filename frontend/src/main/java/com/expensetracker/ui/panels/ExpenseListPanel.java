@@ -2,11 +2,14 @@ package com.expensetracker.ui.panels;
 
 import com.expensetracker.ui.models.Expense;
 import com.expensetracker.ui.utils.ApiClient;
+import com.expensetracker.ui.utils.ApiException;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.List;
 
 public class ExpenseListPanel extends JPanel {
@@ -15,7 +18,10 @@ public class ExpenseListPanel extends JPanel {
     private final DefaultTableModel tableModel;
     private final JLabel totalLabel;
 
-    private static final String[] COLUMNS = {"ID", "Title", "Category", "Amount ($)", "Date", "Description"};
+    /** The expenses shown in the table, in table model order. */
+    private List<Expense> expenses = List.of();
+
+    private static final String[] COLUMNS = {"Title", "Category", "Amount ($)", "Date", "Description"};
 
     public ExpenseListPanel() {
         setLayout(new BorderLayout(10, 10));
@@ -61,10 +67,6 @@ public class ExpenseListPanel extends JPanel {
         table.setGridColor(new Color(220, 220, 230));
         table.setShowGrid(true);
 
-        // Hide ID column (we still use it internally)
-        table.getColumnModel().getColumn(0).setMinWidth(0);
-        table.getColumnModel().getColumn(0).setMaxWidth(0);
-
         JScrollPane scrollPane = new JScrollPane(table);
         scrollPane.setBorder(BorderFactory.createLineBorder(new Color(200, 200, 210)));
         add(scrollPane, BorderLayout.CENTER);
@@ -92,17 +94,17 @@ public class ExpenseListPanel extends JPanel {
     // ── Load data from API ─────────────────────────────────────────────────────
     public void loadExpenses() {
         SwingWorker<Void, Void> worker = new SwingWorker<>() {
-            List<Expense> expenses;
-            double total;
-            String error;
+            List<Expense> loaded;
+            BigDecimal total;
+            Exception error;
 
             @Override
             protected Void doInBackground() {
                 try {
-                    expenses = ApiClient.getAllExpenses();
+                    loaded = ApiClient.getAllExpenses();
                     total = ApiClient.getTotalExpenses();
                 } catch (Exception ex) {
-                    error = ex.getMessage();
+                    error = ex;
                 }
                 return null;
             }
@@ -110,15 +112,13 @@ public class ExpenseListPanel extends JPanel {
             @Override
             protected void done() {
                 if (error != null) {
-                    JOptionPane.showMessageDialog(ExpenseListPanel.this,
-                            "Could not connect to backend.\nMake sure Spring Boot is running on port 8080.\n\nError: " + error,
-                            "Connection Error", JOptionPane.ERROR_MESSAGE);
+                    showError("Could not load expenses.\n" + describe(error));
                     return;
                 }
+                expenses = loaded;
                 tableModel.setRowCount(0);
                 for (Expense e : expenses) {
                     tableModel.addRow(new Object[]{
-                            e.getId(),
                             e.getTitle(),
                             e.getCategory(),
                             String.format("%.2f", e.getAmount()),
@@ -133,90 +133,91 @@ public class ExpenseListPanel extends JPanel {
     }
 
     private void onAdd() {
-        ExpenseFormDialog dialog = new ExpenseFormDialog(
-                (Frame) SwingUtilities.getWindowAncestor(this), "Add Expense", null);
-        dialog.setVisible(true);
-        Expense result = dialog.getResult();
-        if (result == null) return;
-
-        SwingWorker<Void, Void> worker = new SwingWorker<>() {
-            String error;
-            @Override protected Void doInBackground() {
-                try { ApiClient.createExpense(result); }
-                catch (Exception ex) { error = ex.getMessage(); }
-                return null;
-            }
-            @Override protected void done() {
-                if (error != null) showError("Failed to add expense: " + error);
-                else loadExpenses();
-            }
-        };
-        worker.execute();
+        openAddForm(null);
     }
 
     private void onEdit() {
-        int row = table.getSelectedRow();
-        if (row < 0) { JOptionPane.showMessageDialog(this, "Please select an expense to edit."); return; }
-
-        Long id = (Long) tableModel.getValueAt(row, 0);
-        Expense existing = buildExpenseFromRow(row);
-
-        ExpenseFormDialog dialog = new ExpenseFormDialog(
-                (Frame) SwingUtilities.getWindowAncestor(this), "Edit Expense", existing);
-        dialog.setVisible(true);
-        Expense result = dialog.getResult();
-        if (result == null) return;
-
-        SwingWorker<Void, Void> worker = new SwingWorker<>() {
-            String error;
-            @Override protected Void doInBackground() {
-                try { ApiClient.updateExpense(id, result); }
-                catch (Exception ex) { error = ex.getMessage(); }
-                return null;
-            }
-            @Override protected void done() {
-                if (error != null) showError("Failed to update expense: " + error);
-                else loadExpenses();
-            }
-        };
-        worker.execute();
+        Expense selected = selectedExpense();
+        if (selected == null) { JOptionPane.showMessageDialog(this, "Please select an expense to edit."); return; }
+        openEditForm(selected.getId(), selected);
     }
 
     private void onDelete() {
-        int row = table.getSelectedRow();
-        if (row < 0) { JOptionPane.showMessageDialog(this, "Please select an expense to delete."); return; }
-
-        Long id = (Long) tableModel.getValueAt(row, 0);
-        String title = (String) tableModel.getValueAt(row, 1);
+        Expense selected = selectedExpense();
+        if (selected == null) { JOptionPane.showMessageDialog(this, "Please select an expense to delete."); return; }
 
         int confirm = JOptionPane.showConfirmDialog(this,
-                "Delete expense \"" + title + "\"?", "Confirm Delete", JOptionPane.YES_NO_OPTION);
+                "Delete expense \"" + selected.getTitle() + "\"?", "Confirm Delete", JOptionPane.YES_NO_OPTION);
         if (confirm != JOptionPane.YES_OPTION) return;
 
+        send(() -> ApiClient.deleteExpense(selected.getId()), "Could not delete the expense.", () -> {});
+    }
+
+    private void openAddForm(Expense prefill) {
+        Expense entered = showForm("Add Expense", prefill);
+        if (entered == null) return;
+        send(() -> ApiClient.createExpense(entered), "Could not add the expense.", () -> openAddForm(entered));
+    }
+
+    private void openEditForm(Long id, Expense prefill) {
+        Expense entered = showForm("Edit Expense", prefill);
+        if (entered == null) return;
+        send(() -> ApiClient.updateExpense(id, entered), "Could not update the expense.", () -> openEditForm(id, entered));
+    }
+
+    /** Shows the form and returns what the user entered, or null if they cancelled. */
+    private Expense showForm(String title, Expense prefill) {
+        ExpenseFormDialog dialog = new ExpenseFormDialog(
+                (Frame) SwingUtilities.getWindowAncestor(this), title, prefill);
+        dialog.setVisible(true);
+        return dialog.getResult();
+    }
+
+    private interface ApiCall {
+        void run() throws IOException;
+    }
+
+    /**
+     * Runs a change against the API in the background, then reloads the table.
+     * If it fails, shows why and calls retry, so what the user typed isn't lost.
+     */
+    private void send(ApiCall call, String failureMessage, Runnable retry) {
         SwingWorker<Void, Void> worker = new SwingWorker<>() {
-            String error;
+            Exception error;
+
             @Override protected Void doInBackground() {
-                try { ApiClient.deleteExpense(id); }
-                catch (Exception ex) { error = ex.getMessage(); }
+                try { call.run(); }
+                catch (Exception ex) { error = ex; }
                 return null;
             }
+
             @Override protected void done() {
-                if (error != null) showError("Failed to delete expense: " + error);
-                else loadExpenses();
+                if (error == null) {
+                    loadExpenses();
+                    return;
+                }
+                showError(failureMessage + "\n" + describe(error));
+                if (error instanceof ApiException api && api.isNotFound()) {
+                    loadExpenses(); // it was already deleted, so the table is out of date
+                } else {
+                    retry.run();
+                }
             }
         };
         worker.execute();
     }
 
-    private Expense buildExpenseFromRow(int row) {
-        Expense e = new Expense();
-        e.setId((Long) tableModel.getValueAt(row, 0));
-        e.setTitle((String) tableModel.getValueAt(row, 1));
-        e.setCategory((String) tableModel.getValueAt(row, 2));
-        e.setAmount(Double.parseDouble((String) tableModel.getValueAt(row, 3)));
-        e.setDate((String) tableModel.getValueAt(row, 4));
-        e.setDescription((String) tableModel.getValueAt(row, 5));
-        return e;
+    private Expense selectedExpense() {
+        int row = table.getSelectedRow();
+        return row < 0 ? null : expenses.get(table.convertRowIndexToModel(row));
+    }
+
+    private static String describe(Exception error) {
+        if (error instanceof ApiException) return error.getMessage();
+        if (error instanceof IOException) {
+            return "Could not reach the backend. Make sure it is running on port 8080.\n\nError: " + error.getMessage();
+        }
+        return "Unexpected error: " + error;
     }
 
     private JButton makeButton(String text, Color bg) {

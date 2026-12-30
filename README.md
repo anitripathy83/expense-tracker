@@ -13,6 +13,8 @@ expense-tracker/
 │   └── src/main/java/com/expensetracker/
 │       ├── ExpenseTrackerApplication.java
 │       ├── model/Expense.java
+│       ├── dto/ExpenseRequest.java
+│       ├── exception/
 │       ├── repository/ExpenseRepository.java
 │       ├── service/ExpenseService.java
 │       └── controller/ExpenseController.java
@@ -22,7 +24,7 @@ expense-tracker/
     └── src/main/java/com/expensetracker/ui/
         ├── MainApp.java
         ├── models/Expense.java
-        ├── utils/ApiClient.java
+        ├── utils/ApiClient.java, ApiException.java
         └── panels/
             ├── ExpenseListPanel.java
             ├── ExpenseFormDialog.java
@@ -33,6 +35,8 @@ expense-tracker/
 
 ## 🚀 How to Run
 
+You need **Java 17+** and **Maven**.
+
 ### 1. Start the Backend (Spring Boot)
 
 ```bash
@@ -41,7 +45,16 @@ mvn spring-boot:run
 ```
 
 - API runs at: `http://localhost:8080`
-- H2 Console (DB viewer): `http://localhost:8080/h2-console`
+- Your data is stored in `backend/expensedb.mv.db` (ignored by git).
+- The API has no login, so it only accepts connections from your own computer.
+
+To also get the H2 console (DB viewer) and SQL logging, start it with the `dev` profile:
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+- Console: `http://localhost:8080/h2-console`
   - JDBC URL: `jdbc:h2:file:./expensedb`
   - User: `sa` | Password: *(empty)*
 
@@ -77,20 +90,40 @@ mvn compile exec:java -Dexec.mainClass="com.expensetracker.ui.MainApp"
 | PUT | `/api/expenses/{id}` | Update expense |
 | DELETE | `/api/expenses/{id}` | Delete expense |
 
+Example body for POST and PUT:
+
+```json
+{"title": "Lunch", "amount": 12.50, "category": "Food", "date": "2026-12-01", "description": "optional"}
+```
+
+Invalid requests return `400` and unknown IDs return `404`, with the reason in the `detail` field.
+
+---
+
+## 🧪 Tests
+
+Run in `backend/` or `frontend/`. GitHub Actions runs both on every push.
+
+```bash
+mvn verify
+```
+
 ---
 
 ## 🗄 Switch to MySQL/PostgreSQL
 
-1. Replace H2 dependency in `backend/pom.xml` with your DB driver.
-2. Update `application.properties`:
+1. Replace the H2 dependency in `backend/pom.xml` with your DB driver: `org.postgresql:postgresql` or `com.mysql:mysql-connector-j`.
+2. Create an empty `expensedb` database.
+3. Update `backend/src/main/resources/application.properties`:
 
 ```properties
-# MySQL example
-spring.datasource.url=jdbc:mysql://localhost:3306/expensedb
-spring.datasource.username=root
+# PostgreSQL example (for MySQL use jdbc:mysql://localhost:3306/expensedb)
+spring.datasource.url=jdbc:postgresql://localhost:5432/expensedb
+spring.datasource.username=youruser
 spring.datasource.password=yourpassword
-spring.jpa.database-platform=org.hibernate.dialect.MySQLDialect
 ```
+
+The backend tests use an in-memory H2 database, so keep H2 as a `test`-scoped dependency.
 
 ---
 

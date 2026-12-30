@@ -1,16 +1,18 @@
 package com.expensetracker.ui.models;
 
+import java.math.BigDecimal;
+
 public class Expense {
     private Long id;
     private String title;
-    private Double amount;
+    private BigDecimal amount;
     private String category;
     private String date;  // "yyyy-MM-dd" string for simplicity
     private String description;
 
     public Expense() {}
 
-    public Expense(String title, Double amount, String category, String date, String description) {
+    public Expense(String title, BigDecimal amount, String category, String date, String description) {
         this.title = title;
         this.amount = amount;
         this.category = category;
@@ -25,8 +27,8 @@ public class Expense {
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
 
-    public Double getAmount() { return amount; }
-    public void setAmount(Double amount) { this.amount = amount; }
+    public BigDecimal getAmount() { return amount; }
+    public void setAmount(BigDecimal amount) { this.amount = amount; }
 
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }

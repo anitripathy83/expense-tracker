@@ -5,6 +5,7 @@ import com.expensetracker.ui.utils.ApiClient;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.math.BigDecimal;
 import java.util.Map;
 
 public class SummaryPanel extends JPanel {
@@ -61,9 +62,9 @@ public class SummaryPanel extends JPanel {
 
     public void loadSummary() {
         SwingWorker<Void, Void> worker = new SwingWorker<>() {
-            Map<String, Double> data;
-            double total;
-            String error;
+            Map<String, BigDecimal> data;
+            BigDecimal total;
+            Exception error;
 
             @Override
             protected Void doInBackground() {
@@ -71,17 +72,21 @@ public class SummaryPanel extends JPanel {
                     data = ApiClient.getTotalByCategory();
                     total = ApiClient.getTotalExpenses();
                 } catch (Exception ex) {
-                    error = ex.getMessage();
+                    error = ex;
                 }
                 return null;
             }
 
             @Override
             protected void done() {
-                if (error != null) return; // silently fail - will show in list panel
+                if (error != null) {
+                    // No popup: the Expenses tab already shows one at startup
+                    totalLabel.setText("Could not load the summary. Is the backend running?");
+                    return;
+                }
                 cardsContainer.removeAll();
                 int colorIdx = 0;
-                for (Map.Entry<String, Double> entry : data.entrySet()) {
+                for (Map.Entry<String, BigDecimal> entry : data.entrySet()) {
                     Color c = COLORS[colorIdx % COLORS.length];
                     cardsContainer.add(makeCategoryCard(entry.getKey(), entry.getValue(), total, c));
                     colorIdx++;
@@ -94,7 +99,7 @@ public class SummaryPanel extends JPanel {
         worker.execute();
     }
 
-    private JPanel makeCategoryCard(String category, double amount, double total, Color color) {
+    private JPanel makeCategoryCard(String category, BigDecimal amount, BigDecimal total, Color color) {
         JPanel card = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
@@ -122,7 +127,7 @@ public class SummaryPanel extends JPanel {
         amountLabel.setForeground(new Color(40, 40, 60));
         amountLabel.setAlignmentX(CENTER_ALIGNMENT);
 
-        double pct = total > 0 ? (amount / total) * 100 : 0;
+        double pct = total.signum() > 0 ? amount.doubleValue() / total.doubleValue() * 100 : 0;
         JProgressBar bar = new JProgressBar(0, 100);
         bar.setValue((int) pct);
         bar.setForeground(color);

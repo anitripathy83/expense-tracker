@@ -2,11 +2,14 @@ package com.expensetracker.ui.utils;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 import com.expensetracker.ui.models.Expense;
 
 import java.io.*;
 import java.lang.reflect.Type;
+import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -15,7 +18,9 @@ import java.util.Map;
 
 public class ApiClient {
 
-    private static final String BASE_URL = "http://localhost:8080/api/expenses";
+    // Override with -Dexpensetracker.api.url=... if the backend runs on another port
+    private static final String BASE_URL =
+            System.getProperty("expensetracker.api.url", "http://localhost:8080/api/expenses");
     private static final Gson GSON = new GsonBuilder().create();
 
     // ── GET all expenses ──────────────────────────────────────────────────────
@@ -26,17 +31,17 @@ public class ApiClient {
     }
 
     // ── GET summary: total ────────────────────────────────────────────────────
-    public static double getTotalExpenses() throws IOException {
+    public static BigDecimal getTotalExpenses() throws IOException {
         String json = get(BASE_URL + "/summary/total");
-        Type mapType = new TypeToken<Map<String, Double>>() {}.getType();
-        Map<String, Double> map = GSON.fromJson(json, mapType);
-        return map.getOrDefault("total", 0.0);
+        Type mapType = new TypeToken<Map<String, BigDecimal>>() {}.getType();
+        Map<String, BigDecimal> map = GSON.fromJson(json, mapType);
+        return map.getOrDefault("total", BigDecimal.ZERO);
     }
 
     // ── GET summary: by category ──────────────────────────────────────────────
-    public static Map<String, Double> getTotalByCategory() throws IOException {
+    public static Map<String, BigDecimal> getTotalByCategory() throws IOException {
         String json = get(BASE_URL + "/summary/by-category");
-        Type mapType = new TypeToken<Map<String, Double>>() {}.getType();
+        Type mapType = new TypeToken<Map<String, BigDecimal>>() {}.getType();
         return GSON.fromJson(json, mapType);
     }
 
@@ -80,8 +85,7 @@ public class ApiClient {
 
     private static void delete(String urlStr) throws IOException {
         HttpURLConnection conn = openConnection(urlStr, "DELETE");
-        conn.getResponseCode(); // trigger the request
-        conn.disconnect();
+        readResponse(conn);
     }
 
     private static HttpURLConnection openConnection(String urlStr, String method) throws IOException {
@@ -104,15 +108,34 @@ public class ApiClient {
 
     private static String readResponse(HttpURLConnection conn) throws IOException {
         int code = conn.getResponseCode();
-        InputStream is = (code >= 200 && code < 300) ? conn.getInputStream() : conn.getErrorStream();
+        boolean ok = code >= 200 && code < 300;
+        try {
+            String body = readAll(ok ? conn.getInputStream() : conn.getErrorStream());
+            if (!ok) throw new ApiException(code, errorMessage(code, body));
+            return body;
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    /** The backend explains errors in the "detail" field of a JSON problem response. */
+    private static String errorMessage(int code, String body) {
+        try {
+            JsonObject problem = GSON.fromJson(body, JsonObject.class);
+            if (problem != null && problem.has("detail")) return problem.get("detail").getAsString();
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException e) {
+            // not a JSON problem response, use the generic message
+        }
+        return "The server returned an error (HTTP " + code + ").";
+    }
+
+    private static String readAll(InputStream is) throws IOException {
         if (is == null) return "";
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
             StringBuilder sb = new StringBuilder();
             String line;
             while ((line = reader.readLine()) != null) sb.append(line);
             return sb.toString();
-        } finally {
-            conn.disconnect();
         }
     }
 }
