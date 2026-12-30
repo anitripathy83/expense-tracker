@@ -23,3 +23,13 @@ jobs:
           cache: maven
       - run: mvn -B verify
         working-directory: ${{ matrix.module }}
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test src/test/js/expenses.test.js
+        working-directory: backend

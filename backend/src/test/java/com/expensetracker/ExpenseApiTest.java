@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -163,5 +164,14 @@ class ExpenseApiTest {
     void otherWebsitesGetNoCorsPermission() throws Exception {
         mvc.perform(get(API).header("Origin", "https://evil.example"))
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @Test
+    void servesTheWebPage() throws Exception {
+        mvc.perform(get("/")).andExpect(status().isOk()).andExpect(forwardedUrl("index.html"));
+        for (String file : List.of("index.html", "style.css", "favicon.svg", "app.js", "api.js", "chart.js", "expenses.js", "format.js")) {
+            mvc.perform(get("/" + file)).andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", "no-cache"));
+        }
     }
 }

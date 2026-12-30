@@ -1,6 +1,12 @@
 # 💸 Full Stack Expense Tracker
 
-A full-stack expense tracker built with **Java Spring Boot** (backend) and **Java Swing** (frontend).
+A full-stack expense tracker: a **Java Spring Boot** backend that also serves the **web page** you use it with.
+
+- Add, edit and delete expenses, with your own categories if the standard ones don't fit
+- Filter by period, category or text, and sort by any column
+- See spending per day, month or year, and per category. Click a month or a category to zoom in
+- Export what you see as CSV
+- Works on small screens and in dark mode
 
 ---
 
@@ -8,27 +14,21 @@ A full-stack expense tracker built with **Java Spring Boot** (backend) and **Jav
 
 ```
 expense-tracker/
-├── backend/          ← Spring Boot REST API
+├── backend/                       ← Spring Boot: REST API and web page
 │   ├── pom.xml
-│   └── src/main/java/com/expensetracker/
-│       ├── ExpenseTrackerApplication.java
-│       ├── model/Expense.java
-│       ├── dto/ExpenseRequest.java
-│       ├── exception/
-│       ├── repository/ExpenseRepository.java
-│       ├── service/ExpenseService.java
-│       └── controller/ExpenseController.java
+│   └── src/
+│       ├── main/java/com/expensetracker/
+│       │   ├── controller/, service/, repository/, model/
+│       │   ├── dto/               ← what clients may send, with validation
+│       │   └── exception/         ← errors as readable JSON
+│       ├── main/resources/static/ ← the web page (plain HTML, CSS and JavaScript)
+│       │   ├── index.html, style.css
+│       │   ├── app.js             ← filters, table and forms
+│       │   ├── expenses.js        ← calculations: filtering, totals, CSV
+│       │   └── chart.js, api.js, format.js
+│       └── test/                  ← java/ and js/ tests
 │
-└── frontend/         ← Java Swing Desktop App
-    ├── pom.xml
-    └── src/main/java/com/expensetracker/ui/
-        ├── MainApp.java
-        ├── models/Expense.java
-        ├── utils/ApiClient.java, ApiException.java
-        └── panels/
-            ├── ExpenseListPanel.java
-            ├── ExpenseFormDialog.java
-            └── SummaryPanel.java
+└── frontend/                      ← the original Java Swing desktop app (optional)
 ```
 
 ---
@@ -37,14 +37,13 @@ expense-tracker/
 
 You need **Java 17+** and **Maven**.
 
-### 1. Start the Backend (Spring Boot)
-
 ```bash
 cd backend
 mvn spring-boot:run
 ```
 
-- API runs at: `http://localhost:8080`
+Then open **http://localhost:8080** in your browser.
+
 - Your data is stored in `backend/expensedb.mv.db` (ignored by git).
 - The API has no login, so it only accepts connections from your own computer.
 
@@ -58,9 +57,9 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
   - JDBC URL: `jdbc:h2:file:./expensedb`
   - User: `sa` | Password: *(empty)*
 
-### 2. Start the Frontend (Swing)
+### Optional: the Swing desktop app
 
-In a **new terminal**:
+It has only the basics (list, add, edit, delete, totals). With the backend running, in a **new terminal**:
 
 ```bash
 cd frontend
@@ -102,9 +101,16 @@ Invalid requests return `400` and unknown IDs return `404`, with the reason in t
 
 ## 🧪 Tests
 
-Run in `backend/` or `frontend/`. GitHub Actions runs both on every push.
+GitHub Actions runs all of these on every push.
 
 ```bash
+cd backend
+mvn verify
+node --test src/test/js/expenses.test.js   # web page calculations, needs Node 22+
+```
+
+```bash
+cd frontend
 mvn verify
 ```
 
@@ -133,7 +139,6 @@ The backend tests use an in-memory H2 database, so keep H2 as a `test`-scoped de
 |-------|-----------|
 | Backend | Java 17, Spring Boot 3.2, Spring Data JPA |
 | Database | H2 (file-based, easy swap to MySQL/PostgreSQL) |
-| Frontend | Java Swing |
-| HTTP Client | Java `HttpURLConnection` |
-| JSON | Gson 2.10 |
+| Web page | HTML, CSS and JavaScript modules, no build step or libraries |
+| Desktop app | Java Swing |
 | Build | Maven |

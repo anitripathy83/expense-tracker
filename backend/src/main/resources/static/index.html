@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+  <title>Expense Tracker</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1>Expense Tracker</h1>
+    <button id="add" class="primary">Add expense</button>
+  </header>
+
+  <main id="main">
+    <div id="load-error" class="notice" role="alert" hidden>
+      <p id="load-error-text"></p>
+      <button id="retry">Try again</button>
+    </div>
+
+    <form id="filters" class="filters" aria-label="Filters">
+      <label>Period
+        <select id="period">
+          <option value="this-month">This month</option>
+          <option value="last-month">Last month</option>
+          <option value="last-12-months" selected>Last 12 months</option>
+          <option value="this-year">This year</option>
+          <option value="last-year">Last year</option>
+          <option value="all">All time</option>
+          <option value="custom">Custom dates</option>
+        </select>
+      </label>
+      <span id="custom-dates" class="custom-dates" hidden>
+        <label>From <input type="date" id="from"></label>
+        <label>To <input type="date" id="to"></label>
+      </span>
+      <label>Category <select id="category"></select></label>
+      <label class="grow">Search <input type="search" id="search" placeholder="Title or description" autocomplete="off"></label>
+      <button type="button" id="clear" hidden>Clear filters</button>
+      <p id="range-error" class="field-error" role="alert" hidden></p>
+    </form>
+
+    <div class="summary">
+      <section class="card" aria-labelledby="total-label">
+        <h2 id="total-label">Total spent</h2>
+        <p id="total" class="hero"></p>
+        <p id="total-note" class="muted"></p>
+        <div class="chart-head">
+          <h3 id="chart-title"></h3>
+          <button type="button" id="chart-toggle" class="link" aria-expanded="false" aria-controls="chart-table">Show as table</button>
+        </div>
+        <div id="chart" class="chart"></div>
+        <div id="chart-table" class="chart-table" hidden></div>
+      </section>
+
+      <section class="card" aria-labelledby="category-label">
+        <h2 id="category-label">By category</h2>
+        <ul id="categories" class="categories"></ul>
+      </section>
+    </div>
+
+    <section class="card list" aria-labelledby="list-label">
+      <div class="list-head">
+        <h2 id="list-label">Expenses</h2>
+        <button type="button" id="export">Export CSV</button>
+      </div>
+      <table id="table">
+        <thead>
+          <tr>
+            <th data-sort="date"><button type="button">Date</button></th>
+            <th data-sort="title"><button type="button">Title</button></th>
+            <th data-sort="category"><button type="button">Category</button></th>
+            <th data-sort="amount" class="num"><button type="button">Amount</button></th>
+            <th><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div id="empty" class="empty" hidden>
+        <p id="empty-text"></p>
+        <button type="button" id="empty-action"></button>
+      </div>
+      <button type="button" id="more" class="more" hidden></button>
+    </section>
+  </main>
+
+  <dialog id="form-dialog" aria-labelledby="form-title">
+    <form id="expense-form" novalidate>
+      <h2 id="form-title"></h2>
+      <p id="form-error" class="notice" role="alert" hidden></p>
+      <label>Title
+        <input id="f-title" maxlength="255" autocomplete="off" aria-describedby="e-title">
+        <span id="e-title" class="field-error"></span>
+      </label>
+      <div class="pair">
+        <label>Amount ($)
+          <input id="f-amount" inputmode="decimal" autocomplete="off" aria-describedby="e-amount">
+          <span id="e-amount" class="field-error"></span>
+        </label>
+        <label>Date
+          <input id="f-date" type="date" aria-describedby="e-date">
+          <span id="e-date" class="field-error"></span>
+        </label>
+      </div>
+      <label>Category <select id="f-category"></select></label>
+      <label id="new-category-row" hidden>New category name
+        <input id="f-new-category" maxlength="255" autocomplete="off" aria-describedby="e-new-category">
+        <span id="e-new-category" class="field-error"></span>
+      </label>
+      <label>Description (optional)
+        <textarea id="f-description" rows="2" maxlength="255"></textarea>
+      </label>
+      <div class="buttons">
+        <button type="button" id="form-cancel">Cancel</button>
+        <button type="submit" id="form-save" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <h2 id="delete-title">Delete this expense?</h2>
+    <p id="delete-text"></p>
+    <p id="delete-error" class="notice" role="alert" hidden></p>
+    <div class="buttons">
+      <button type="button" id="delete-cancel">Cancel</button>
+      <button type="button" id="delete-confirm" class="danger">Delete</button>
+    </div>
+  </dialog>
+
+  <div id="tooltip" class="tooltip" hidden></div>
+  <p id="toast" class="toast" role="status"></p>
+</body>
+</html>
