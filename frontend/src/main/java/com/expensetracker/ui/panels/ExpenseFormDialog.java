@@ -5,8 +5,12 @@ import com.expensetracker.ui.models.Expense;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 public class ExpenseFormDialog extends JDialog {
 
@@ -23,13 +27,15 @@ public class ExpenseFormDialog extends JDialog {
         "Health", "Shopping", "Education", "Utilities", "Other"
     };
 
+    private static final int MAX_TEXT_LENGTH = 255; // same limit as the backend
+
     public ExpenseFormDialog(Frame parent, String title, Expense existing) {
         super(parent, title, true);
-        categoryBox = new JComboBox<>(CATEGORIES);
+        categoryBox = new JComboBox<>(categoriesFor(existing).toArray(new String[0]));
 
         if (existing != null) {
             titleField.setText(existing.getTitle());
-            amountField.setText(String.valueOf(existing.getAmount()));
+            amountField.setText(existing.getAmount().toPlainString());
             categoryBox.setSelectedItem(existing.getCategory());
             dateField.setText(existing.getDate());
             descriptionArea.setText(existing.getDescription());
@@ -103,12 +109,15 @@ public class ExpenseFormDialog extends JDialog {
             return;
         }
 
-        double amount;
-        try {
-            amount = Double.parseDouble(amountStr);
-            if (amount <= 0) throw new NumberFormatException();
-        } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(this, "Please enter a valid positive amount.", "Validation Error", JOptionPane.WARNING_MESSAGE);
+        String description = descriptionArea.getText().trim();
+        if (title.length() > MAX_TEXT_LENGTH || description.length() > MAX_TEXT_LENGTH) {
+            JOptionPane.showMessageDialog(this, "Title and Description can each be at most " + MAX_TEXT_LENGTH + " characters.", "Validation Error", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        BigDecimal amount = parseAmount(amountStr);
+        if (amount == null) {
+            JOptionPane.showMessageDialog(this, "Please enter a positive amount with at most 2 decimals and no thousands separators (e.g. 1250.50).", "Validation Error", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -120,11 +129,30 @@ public class ExpenseFormDialog extends JDialog {
             return;
         }
 
-        result = new Expense(title, amount, category, date, descriptionArea.getText().trim());
+        result = new Expense(title, amount, category, date, description);
         dispose();
     }
 
     public Expense getResult() {
         return result;
+    }
+
+    /** The standard categories, plus the expense's own one if it isn't among them. */
+    static List<String> categoriesFor(Expense existing) {
+        List<String> categories = new ArrayList<>(Arrays.asList(CATEGORIES));
+        if (existing != null && existing.getCategory() != null && !categories.contains(existing.getCategory())) {
+            categories.add(existing.getCategory());
+        }
+        return categories;
+    }
+
+    /**
+     * Parses "12", "12.5" or "12,50". Returns null if the text is not a positive amount.
+     * "1,250" is refused rather than guessed at: it could mean 1250 or 1.25.
+     */
+    static BigDecimal parseAmount(String text) {
+        if (!text.matches("[0-9]{1,10}([.,][0-9]{1,2})?")) return null;
+        BigDecimal amount = new BigDecimal(text.replace(',', '.'));
+        return amount.signum() > 0 ? amount : null;
     }
 }

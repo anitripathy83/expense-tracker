@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -22,9 +23,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 
     // Sum of all expenses
     @Query("SELECT SUM(e.amount) FROM Expense e")
-    Double getTotalExpenses();
+    BigDecimal getTotalExpenses();
 
-    // Sum by category
-    @Query("SELECT e.category, SUM(e.amount) FROM Expense e GROUP BY e.category")
+    // Sum by category, biggest first
+    @Query("SELECT e.category, SUM(e.amount) FROM Expense e GROUP BY e.category ORDER BY SUM(e.amount) DESC")
     List<Object[]> getTotalByCategory();
 }
