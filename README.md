@@ -14,21 +14,19 @@ A full-stack expense tracker: a **Java Spring Boot** backend that also serves th
 
 ```
 expense-tracker/
-├── backend/                       ← Spring Boot: REST API and web page
-│   ├── pom.xml
-│   └── src/
-│       ├── main/java/com/expensetracker/
-│       │   ├── controller/, service/, repository/, model/
-│       │   ├── dto/               ← what clients may send, with validation
-│       │   └── exception/         ← errors as readable JSON
-│       ├── main/resources/static/ ← the web page (plain HTML, CSS and JavaScript)
-│       │   ├── index.html, style.css
-│       │   ├── app.js             ← filters, table and forms
-│       │   ├── expenses.js        ← calculations: filtering, totals, CSV
-│       │   └── chart.js, api.js, format.js
-│       └── test/                  ← java/ and js/ tests
-│
-└── frontend/                      ← the original Java Swing desktop app (optional)
+└── backend/                       ← Spring Boot: REST API and web page
+    ├── pom.xml
+    └── src/
+        ├── main/java/com/expensetracker/
+        │   ├── controller/, service/, repository/, model/
+        │   ├── dto/               ← what clients may send, with validation
+        │   └── exception/         ← errors as readable JSON
+        ├── main/resources/static/ ← the web page (plain HTML, CSS and JavaScript)
+        │   ├── index.html, style.css
+        │   ├── app.js             ← filters, table and forms
+        │   ├── expenses.js        ← calculations: filtering, totals, CSV
+        │   └── chart.js, api.js, format.js
+        └── test/                  ← java/ and js/ tests
 ```
 
 ---
@@ -56,22 +54,6 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 - Console: `http://localhost:8080/h2-console`
   - JDBC URL: `jdbc:h2:file:./expensedb`
   - User: `sa` | Password: *(empty)*
-
-### Optional: the Swing desktop app
-
-It has only the basics (list, add, edit, delete, totals). With the backend running, in a **new terminal**:
-
-```bash
-cd frontend
-mvn package -q
-java -jar target/expense-tracker-frontend-1.0.0.jar
-```
-
-Or run directly via Maven:
-
-```bash
-mvn compile exec:java -Dexec.mainClass="com.expensetracker.ui.MainApp"
-```
 
 ---
 
@@ -109,11 +91,6 @@ mvn verify
 node --test src/test/js/expenses.test.js   # web page calculations, needs Node 22+
 ```
 
-```bash
-cd frontend
-mvn verify
-```
-
 ---
 
 ## 🗄 Switch to MySQL/PostgreSQL
@@ -140,5 +117,4 @@ The backend tests use an in-memory H2 database, so keep H2 as a `test`-scoped de
 | Backend | Java 17, Spring Boot 3.2, Spring Data JPA |
 | Database | H2 (file-based, easy swap to MySQL/PostgreSQL) |
 | Web page | HTML, CSS and JavaScript modules, no build step or libraries |
-| Desktop app | Java Swing |
 | Build | Maven |
